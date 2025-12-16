@@ -1,0 +1,44 @@
+{
+  "gpt-4": {
+    "name": "gpt-4",
+    "api_type": "openai",
+    "api_key": "sk-your-openai-api-key-here",
+    "base_url": null,
+    "model_id": "gpt-4"
+  },
+  "gpt-3.5-turbo": {
+    "name": "gpt-3.5-turbo",
+    "api_type": "openai",
+    "api_key": "sk-your-openai-api-key-here",
+    "base_url": null,
+    "model_id": "gpt-3.5-turbo"
+  },
+  "claude-2": {
+    "name": "claude-2",
+    "api_type": "anthropic",
+    "api_key": "sk-ant-your-anthropic-api-key-here",
+    "base_url": null,
+    "model_id": "claude-2"
+  },
+  "local-llama2": {
+    "name": "local-llama2",
+    "api_type": "openai",
+    "api_key": "sk-dummy-key",
+    "base_url": "http://localhost:8000/v1",
+    "model_id": "llama2"
+  },
+  "lm-studio": {
+    "name": "lm-studio",
+    "api_type": "openai",
+    "api_key": "sk-dummy-key",
+    "base_url": "http://localhost:1234/v1",
+    "model_id": "local-model"
+  },
+  "ollama": {
+    "name": "ollama",
+    "api_type": "openai",
+    "api_key": "sk-dummy-key",
+    "base_url": "http://localhost:11434/v1",
+    "model_id": "llama2"
+  }
+}

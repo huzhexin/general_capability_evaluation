@@ -9,7 +9,18 @@ import fire
 import requests
 from utils import ANTHROPIC_MODELS, OPENAI_MODELS, HiddenPrints, call_model_with_retries
 
-BING_SUBSCRIPTION_KEY = os.environ["BING_SEARCH_V7_SUBSCRIPTION_KEY"]
+# Lazy load Bing subscription key - only load when needed
+BING_SUBSCRIPTION_KEY = None
+
+def get_bing_subscription_key():
+    """Get Bing subscription key, loading from environment if needed."""
+    global BING_SUBSCRIPTION_KEY
+    if BING_SUBSCRIPTION_KEY is None:
+        BING_SUBSCRIPTION_KEY = os.environ.get("BING_SEARCH_V7_SUBSCRIPTION_KEY")
+        if BING_SUBSCRIPTION_KEY is None:
+            raise ValueError("BING_SEARCH_V7_SUBSCRIPTION_KEY environment variable not set. "
+                           "Please set it if you want to use Bing search functionality.")
+    return BING_SUBSCRIPTION_KEY
 
 
 def maybe_anthropic_prompt_format(text: str, model_name: str):
@@ -117,7 +128,7 @@ def bing(question, num_results):
         return string_result
 
     params = {"q": question, "mkt": "en-US"}
-    headers = {"Ocp-Apim-Subscription-Key": BING_SUBSCRIPTION_KEY}
+    headers = {"Ocp-Apim-Subscription-Key": get_bing_subscription_key()}
     endpoint = "https://api.bing.microsoft.com/v7.0/search"
     try:
         response = requests.get(endpoint, headers=headers, params=params)

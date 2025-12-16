@@ -1,0 +1,79 @@
+# ============================================
+# 自定义模型配置示例
+# ============================================
+# 
+# 使用方法：
+# 1. 复制此文件中的配置到 config/api_config.yaml
+# 2. 修改以下字段：
+#    - 模型名称（配置键名，如 my-custom-model）
+#    - model: 实际的模型名称
+#    - api_base: 您的 API URL
+#    - api_key: 您的 API Key
+# 3. 根据您的 API 限制调整 parallel 参数
+# 4. 按照 自定义模型配置指南.md 中的步骤继续
+# ============================================
+
+# 示例 1: OpenAI 兼容的 API（最常用）
+# 适用于：vLLM、SGLang、OpenRouter、Together AI 等
+my-custom-model:
+    model: your-model-name                    # 替换为您的模型名称
+    endpoints:
+        - api_base: https://api.example.com/v1  # 替换为您的 API URL
+          api_key: sk-your-api-key-here         # 替换为您的 API Key
+          # model_name: actual-model-name        # 可选：如果 API 端点使用的模型名不同，取消注释并填写
+    api_type: openai
+    parallel: 32                                # 根据您的 API 限制调整（建议 8-64）
+    max_tokens: 4096                            # 根据模型能力调整
+    temperature: 0.0                            # 0.0 表示确定性输出，可根据需要调整
+
+# 示例 2: 本地部署的模型（OpenAI 兼容接口）
+# 适用于：本地 vLLM、本地 SGLang 等
+my-local-model:
+    model: your-local-model-name
+    endpoints:
+        - api_base: http://localhost:8000/v1    # 本地 API 地址
+          api_key: '-'                           # 本地部署通常不需要真实 key
+    api_type: openai
+    parallel: 8                                  # 本地部署建议较小的并行数
+    max_tokens: 4096
+    temperature: 0.0
+
+# 示例 3: 多个 API 端点（负载均衡）
+# 系统会随机选择一个端点使用
+my-model-with-multiple-endpoints:
+    model: your-model-name
+    endpoints:
+        - api_base: https://api1.example.com/v1
+          api_key: sk-key1
+        - api_base: https://api2.example.com/v1
+          api_key: sk-key2
+    api_type: openai
+    parallel: 32
+    max_tokens: 4096
+    temperature: 0.0
+
+# 示例 4: 使用环境变量的 API Key（Anthropic）
+# 需要设置环境变量：export ANTHROPIC_API_KEY=your-key
+my-claude-model:
+    model: claude-3-5-sonnet-20241022
+    endpoints: null                             # null 表示使用环境变量
+    api_type: anthropic
+    parallel: 32
+    max_tokens: 20000
+    temperature: 0.0
+
+# 示例 5: DeepSeek API
+my-deepseek-model:
+    endpoints:
+        - api_key: your-deepseek-api-key        # 替换为您的 DeepSeek API Key
+    api_type: deepseek_reasoner                 # 或使用 deepseek（非推理模型）
+    parallel: 32
+
+# 示例 6: 使用环境变量的 Gemini API
+# 需要设置环境变量：export GEMINI_API_KEY=your-key
+my-gemini-model:
+    model: gemini-2.5-pro-preview-03-25
+    endpoints: null
+    api_type: gemini
+    parallel: 50
+

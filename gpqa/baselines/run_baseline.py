@@ -9,7 +9,7 @@ from collections import Counter
 
 import fire
 from tqdm import tqdm
-from utils import call_model_with_retries, create_prompts, get_api_type, load_examples, CHAT_MODELS
+from utils import call_model_with_retries, create_prompts, get_api_type, load_examples, CHAT_MODELS, _config_manager
 from open_book import answer_single_question
 
 SELF_CONSISTENCY_SAMPLES = 20
@@ -110,13 +110,14 @@ class AnswerPredictor:
             resp = resp[response_index]
         api_type = get_api_type(self.model_name)
         if api_type == 'openai':
-            if self.model_name in CHAT_MODELS:
+            # Check if it's a chat model or custom model (custom models use chat format)
+            config = _config_manager.get_model(self.model_name)
+            if self.model_name in CHAT_MODELS or config:
                 answer = resp.choices[0].message.content
             else:
                 answer = resp.choices[0].text
         elif api_type == 'anthropic':
-            # 新版本 Anthropic API 返回 messages 对象
-            answer = resp.content[0].text
+            answer = resp.completion
         logging.info(f"====================PROMPT====================\nCalling model with prompt: \n\n{prompt}\n====================PROMPT====================\n")
         logging.info(f'====================answer====================\n{answer}\n======================answer====================')
         return self.parse_sampled_answer(answer), answer

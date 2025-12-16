@@ -1,0 +1,9 @@
+{
+  "qwen3-32b": {
+    "name": "qwen3-32b",
+    "api_type": "openai",
+    "api_key": "dummy",
+    "base_url": "http://10.164.148.20:8003/v1",
+    "model_id": "qwen3-32b"
+  }
+}

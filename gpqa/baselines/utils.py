@@ -7,7 +7,7 @@ import os
 import random
 import sys
 from collections import namedtuple
-from typing import Dict, List, Tuple, Union
+from typing import Dict, List, Tuple, Union, Optional
 from dotenv import load_dotenv
 
 from anthropic import Anthropic
@@ -15,6 +15,8 @@ import openai
 from openai import OpenAI
 import pandas as pd
 from tqdm import tqdm
+
+from model_config import get_config_manager, ModelConfig
 
 MAX_NUM_RETRIES = 5
 CHAT_MODELS = ['gpt-3.5-turbo-16k-0613', 'gpt-4', 'gpt-4-1106-preview']
@@ -25,18 +27,22 @@ Example = namedtuple('Example', ['question', 'choice1', 'choice2', 'choice3', 'c
 load_dotenv()
 openai.api_key = os.getenv("OPENAI_API_KEY")
 
-# 初始化 Anthropic 客户端，处理可能缺失的 API 密钥
-anthropic_api_key = os.getenv("ANTHROPIC_API_KEY")
-if anthropic_api_key:
-    anthropic = Anthropic(api_key=anthropic_api_key)
+# Initialize Anthropic client safely
+_anthropic_key = os.getenv("ANTHROPIC_API_KEY")
+if _anthropic_key:
+    anthropic = Anthropic(api_key=_anthropic_key)
 else:
     anthropic = None
 
-# 可以通过环境变量OPENAI_BASE_URL来自定义API地址
-client = OpenAI(
-    api_key=os.getenv("OPENAI_API_KEY"),
-    base_url=os.getenv("OPENAI_BASE_URL", "https://api.openai.com/v1")  # 默认使用官方地址
-)
+# Initialize OpenAI client safely
+_openai_key = os.getenv("OPENAI_API_KEY")
+if _openai_key:
+    client = OpenAI(api_key=_openai_key)
+else:
+    client = None
+
+# Configuration manager for custom models
+_config_manager = get_config_manager()
 
 
 def create_prompts(examples: List[Example], prompt_type: str, few_shot_n: int,
@@ -122,8 +128,7 @@ def zero_shot_chain_of_thought_prompt(example_id: int, example: Example, model_n
         else:
             cot_reasoning = resp.choices[0].text
     elif api_type == 'anthropic':
-        # 新版本 Anthropic API 返回 messages 对象
-        cot_reasoning = resp.content[0].text
+            cot_reasoning = resp.completion
     prompt += f"{cot_reasoning}\n\nBased on the above, what is the single, most likely answer choice? Answer in the format \"The correct answer is (insert answer here)\"."
     return prompt
 
@@ -222,12 +227,24 @@ def load_examples(path: str, seed: int) -> List[Example]:
 
 
 def get_api_type(model_name: str):
+    """Get the API type for a model.
+
+    Checks custom configurations first, then falls back to built-in models.
+    """
+    # Check custom configurations first
+    config = _config_manager.get_model(model_name)
+    if config:
+        return config.api_type
+
+    # Fall back to built-in models
     if model_name in OPENAI_MODELS:
         return 'openai'
     elif model_name in ANTHROPIC_MODELS:
         return 'anthropic'
     else:
-        raise ValueError(f"Model name {model_name} not supported.")
+        raise ValueError(f"Model name {model_name} not supported. "
+                        f"Available built-in models: {OPENAI_MODELS + ANTHROPIC_MODELS}. "
+                        f"Configured custom models: {_config_manager.list_models()}")
 
 
 def select_and_call_model(prompt: str,
@@ -237,44 +254,52 @@ def select_and_call_model(prompt: str,
                           stop: Union[str, List[str]] = None,
                           max_tokens: int = 1000) -> Union[str, Dict[str, List[Union[str, float]]]]:
     """Selects the appropriate model and calls it with the given prompt."""
-    if model_name in OPENAI_MODELS:
-        if call_type == 'sample' and model_name in CHAT_MODELS:
-            # for now, we don't need to use this
+    api_type = get_api_type(model_name)
+
+    # Get custom configuration if available
+    config = _config_manager.get_model(model_name)
+    actual_model_id = config.model_id if config else model_name
+
+    if api_type == 'openai':
+        # Check if it's a custom OpenAI-compatible endpoint
+        if config and config.base_url:
+            custom_client = OpenAI(api_key=config.api_key, base_url=config.base_url)
+        else:
+            if client is None:
+                raise ValueError(f"OpenAI API key not configured. Please set OPENAI_API_KEY environment variable or add a custom model configuration.")
+            custom_client = client
+
+        if call_type == 'sample' and (model_name in CHAT_MODELS or (config and config.api_type == 'openai')):
             messages = [
                 {"role": "system", "content": "You are a very intelligent assistant, who follows instructions directly."},
                 {"role": "user", "content": prompt}
             ]
-            response = client.chat.completions.create(
-                model=model_name,
+            response = custom_client.chat.completions.create(
+                model=actual_model_id,
                 temperature=temperature,
                 messages=messages,
                 max_tokens=max_tokens,
                 stop=stop,
             )
         elif call_type == 'sample':
-            response = openai.Completion.create(model=model_name, prompt=prompt, max_tokens=600, temperature=0.0)
+            response = openai.Completion.create(model=actual_model_id, prompt=prompt, max_tokens=600, temperature=0.0)
         elif call_type == 'logprobs':
-            response = openai.Completion.create(model=model_name, prompt=prompt, max_tokens=0, echo=True, logprobs=5)
-    elif model_name in ANTHROPIC_MODELS:
-        if anthropic is None:
-            raise ValueError("ANTHROPIC_API_KEY environment variable is not set")
+            response = openai.Completion.create(model=actual_model_id, prompt=prompt, max_tokens=0, echo=True, logprobs=5)
+    elif api_type == 'anthropic':
+        if config and config.api_key:
+            custom_anthropic = Anthropic(api_key=config.api_key)
+        else:
+            if anthropic is None:
+                raise ValueError(f"Anthropic API key not configured. Please set ANTHROPIC_API_KEY environment variable or add a custom model configuration.")
+            custom_anthropic = anthropic
+
         if call_type == 'logprobs':
-            # 新版本 Anthropic API 不支持 top_k_log_probs，使用 sample 代替
-            prompt = "\n\nHuman: " + prompt + "\n\nAssistant:"
-            response = anthropic.messages.create(
-                model=model_name,
-                max_tokens=1000,
-                messages=[{"role": "user", "content": prompt}]
-            )
+            response = asyncio.run(custom_anthropic.top_k_log_probs(prompt=prompt, model_name=actual_model_id, bearer_auth=False))
         elif call_type == 'sample':
             prompt = "\n\nHuman: " + prompt + "\n\nAssistant:"
-            response = anthropic.messages.create(
-                model=model_name,
-                max_tokens=1000,
-                messages=[{"role": "user", "content": prompt}]
-            )
+            response = custom_anthropic.completions.create(model=actual_model_id, max_tokens_to_sample=1000, prompt=prompt)
     else:
-        raise ValueError(f"Model {model_name} not supported.")
+        raise ValueError(f"API type {api_type} not supported.")
     return response
 
 

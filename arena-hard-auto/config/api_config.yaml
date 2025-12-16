@@ -1,0 +1,44 @@
+# Examples of api config below
+#
+# ============================================
+# 如何配置自定义模型（URL、API Key、Model Name）
+# ============================================
+# 
+# 对于 OpenAI 兼容的 API（推荐，适用于 vLLM、SGLang 等）:
+# 
+# my-custom-model:
+#     model: your-model-name                    # 模型名称
+#     endpoints:
+#         - api_base: https://your-api-url.com/v1  # 您的 API URL
+#           api_key: your-api-key-here             # 您的 API Key
+#           # model_name: actual-model-name        # 可选：如果 API 端点使用的模型名不同
+#     api_type: openai                            # API 类型
+#     parallel: 32                                # 并行请求数
+#     max_tokens: 4096                            # 最大生成 token 数
+#     temperature: 0.0                            # 温度参数
+#
+# 配置完成后：
+# 1. 在 config/gen_answer_config.yaml 的 model_list 中添加模型名称
+# 2. 运行 python gen_answer.py 生成答案
+# 3. 在 config/arena-hard-v2.0.yaml 的 model_list 中添加模型名称
+# 4. 运行 python gen_judgment.py 生成判断
+# 5. 运行 python show_result.py 查看结果
+#
+# 详细说明请查看：自定义模型配置指南.md
+# ============================================
+
+# Proprietary models examples
+
+    
+qwen3-32b:
+    model: qwen3-32b
+    endpoints:
+        - api_base: http://10.164.148.20:8003/v1
+          api_key: 'dummy'
+    api_type: openai
+    parallel: 1
+    max_tokens: 8196
+    temperature: 0.0
+
+
+    
