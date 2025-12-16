@@ -1,0 +1,2 @@
+Model Type: gpt4
+Config: clean
